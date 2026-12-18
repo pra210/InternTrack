@@ -227,7 +227,7 @@ Run the test suite and system check locally:
 - Keep private uploaded media out of Git and do not serve resumes from a public media URL.
 - Resume downloads are routed through authenticated, company-authorized views.
 - The default upload storage is local filesystem storage. A production deployment still needs durable, private media storage configured for the hosting environment.
-- Production requires a configured TiDB Cloud database (MySQL-compatible), production environment variables, HTTPS, secure cookies, and static-file collection.
+- Production configuration uses TiDB Cloud as the MySQL-compatible database. Continue to verify secure environment variables, HTTPS, secure cookies, static-file handling, and private durable media storage.
 - Django Axes tracks failed logins by client IP. If deployed behind a reverse proxy, configure IP resolution for the trusted proxy topology.
 - Review [`DEPLOYMENT.md`](DEPLOYMENT.md) for additional deployment preparation and security guidance.
 
