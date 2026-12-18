@@ -2,7 +2,11 @@
 
 InternTrack is a full-stack Django application that connects students, companies, and platform administrators through a centralized internship and placement management platform. Students can discover opportunities, apply for positions, and track their progress. Companies can publish internships, review applicants, and schedule interviews, while administrators manage and monitor the platform.
 
-> **Project status:** Local development and testing are complete. Production deployment is pending; Render is the planned platform.
+> **Project status:** InternTrack is deployed on Render and uses TiDB Cloud as its cloud database.
+
+## Live Demo
+
+🌐 **Live Application:** https://interntrack-2hp5.onrender.com
 
 ## 1. Overview
 
@@ -69,19 +73,22 @@ The platform provides separate experiences for:
 
 | Area | Technology |
 | --- | --- |
-| Language | Python 3.14.7 |
-| Web framework | Django 5.2.18 |
+| Programming Language | Python 3.14.7 |
+| Web Framework | Django 5.2.18 |
 | Frontend | HTML5, CSS3, JavaScript |
-| Database | MySQL Server 8.0 |
-| Authentication and login throttling | Django authentication, Django Axes 9.0.0 |
-| Database driver | mysqlclient 2.3.1 |
-| Environment configuration | python-dotenv 1.2.4 |
-| Static file handling | WhiteNoise 6.11.0 |
-| Image processing | Pillow 13.0.0 |
-| Production application server | Gunicorn 23.0.0 (Linux deployment) |
-| Version control | Git and GitHub |
+| Local Development Database | MySQL Server 8.0 |
+| Production Database | TiDB Cloud (MySQL-compatible) |
+| Authentication | Django Authentication |
+| Login Protection | Django Axes 9.0.0 |
+| Database Driver | mysqlclient 2.3.1 |
+| Environment Configuration | python-dotenv 1.2.4 |
+| Static File Handling | WhiteNoise 6.11.0 |
+| Image Processing | Pillow 13.0.0 |
+| Production Application Server | Gunicorn 23.0.0 |
+| Hosting Platform | Render |
+| Version Control | Git and GitHub |
 
-The listed versions reflect the current project environment and dependency configuration.
+The project uses MySQL Server for local development and TiDB Cloud as the production database. The Django application is hosted on Render.
 
 ## 4. Project Architecture
 
@@ -136,7 +143,7 @@ python -m venv .venv
 
 Use the `.venv` interpreter for the commands below to ensure Django and project dependencies are installed in the environment running the application.
 
-### 5.4 Configure MySQL
+### 5.4 Configure Local MySQL Database
 
 If you are creating a new local database, create it in MySQL:
 
@@ -201,9 +208,9 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in your browser.
 
 The recorded local verification is:
 
-- **58 automated Django tests passed.**
 - **Django system check passed** with no issues reported.
 - **All 10 Django Axes migrations are applied.**
+- **58 automated Django tests passed in the previous verified test run.**
 - The configured MySQL database reports its project migrations as applied.
 
 Run the test suite and system check locally:
@@ -220,11 +227,11 @@ Run the test suite and system check locally:
 - Keep private uploaded media out of Git and do not serve resumes from a public media URL.
 - Resume downloads are routed through authenticated, company-authorized views.
 - The default upload storage is local filesystem storage. A production deployment still needs durable, private media storage configured for the hosting environment.
-- Production also requires a configured MySQL database, production environment variables, HTTPS, secure cookies, and static-file collection.
+- Production requires a configured TiDB Cloud database (MySQL-compatible), production environment variables, HTTPS, secure cookies, and static-file collection.
 - Django Axes tracks failed logins by client IP. If deployed behind a reverse proxy, configure IP resolution for the trusted proxy topology.
 - Review [`DEPLOYMENT.md`](DEPLOYMENT.md) for additional deployment preparation and security guidance.
 
-**Production deployment is not complete, and the application is not claimed to be live.** Render is the planned deployment platform. Production database configuration, hosting, HTTPS, static files, and private durable media storage still need to be configured and verified.
+**Production deployment:** InternTrack is deployed and accessible through Render, with TiDB Cloud configured as the cloud database.
 
 ## 8. Future Enhancements
 
