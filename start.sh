@@ -11,4 +11,8 @@ fi
 python manage.py migrate --noinput
 python manage.py bootstrap_superuser
 
+if [ -n "${DJANGO_RECRUITER_NEW_PASSWORD:-}" ]; then
+    python manage.py reset_recruiter_password
+fi
+
 exec gunicorn --bind "0.0.0.0:${PORT:?Render must provide PORT}" config.wsgi:application
