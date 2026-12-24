@@ -9,5 +9,6 @@ if [ "${DJANGO_ENV:-}" != "production" ]; then
 fi
 
 python manage.py migrate --noinput
+python manage.py bootstrap_superuser
 
 exec gunicorn --bind "0.0.0.0:${PORT:?Render must provide PORT}" config.wsgi:application

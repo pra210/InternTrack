@@ -1,3 +1,9 @@
+import os
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -109,6 +115,94 @@ class StudentAuthTests(TestCase):
             valid_response,
             reverse('dashboard:student_dashboard'),
         )
+
+
+class BootstrapSuperuserTests(TestCase):
+    bootstrap_environment = {
+        'DJANGO_SUPERUSER_USERNAME': 'renderadmin',
+        'DJANGO_SUPERUSER_EMAIL': 'renderadmin@example.com',
+        'DJANGO_SUPERUSER_PASSWORD': 'StrongRenderAdmin123!',
+    }
+
+    def test_creates_only_the_first_superuser_with_admin_role(self):
+        output = StringIO()
+
+        with patch.dict(os.environ, self.bootstrap_environment, clear=True):
+            call_command('bootstrap_superuser', stdout=output)
+
+        user = User.objects.get(username='renderadmin')
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_staff)
+        self.assertEqual(user.role, User.Role.ADMIN)
+        self.assertTrue(user.check_password('StrongRenderAdmin123!'))
+        self.assertNotEqual(user.password, 'StrongRenderAdmin123!')
+        self.assertNotIn('StrongRenderAdmin123!', output.getvalue())
+
+    def test_existing_superuser_skips_without_credentials(self):
+        existing = User.objects.create_superuser(
+            username='existingadmin',
+            email='existingadmin@example.com',
+            password='ExistingAdmin123!',
+            role=User.Role.ADMIN,
+        )
+        output = StringIO()
+
+        with patch.dict(os.environ, {}, clear=True):
+            call_command('bootstrap_superuser', stdout=output)
+
+        self.assertEqual(User.objects.filter(is_superuser=True).count(), 1)
+        self.assertEqual(User.objects.get(pk=existing.pk), existing)
+        self.assertIn('bootstrap skipped', output.getvalue())
+
+    def test_conflicting_student_username_is_not_modified(self):
+        student = User.objects.create_user(
+            username='existingstudent',
+            email='student@example.com',
+            password='StrongStudent123!',
+            role=User.Role.STUDENT,
+        )
+        environment = {
+            **self.bootstrap_environment,
+            'DJANGO_SUPERUSER_USERNAME': 'existingstudent',
+        }
+
+        with patch.dict(os.environ, environment, clear=True):
+            with self.assertRaises(CommandError):
+                call_command('bootstrap_superuser')
+
+        student.refresh_from_db()
+        self.assertFalse(student.is_superuser)
+        self.assertEqual(student.role, User.Role.STUDENT)
+        self.assertTrue(student.check_password('StrongStudent123!'))
+
+    def test_conflicting_student_email_is_not_modified(self):
+        student = User.objects.create_user(
+            username='existingstudent',
+            email='student@example.com',
+            password='StrongStudent123!',
+            role=User.Role.STUDENT,
+        )
+        environment = {
+            **self.bootstrap_environment,
+            'DJANGO_SUPERUSER_USERNAME': 'newadmin',
+            'DJANGO_SUPERUSER_EMAIL': 'student@example.com',
+        }
+
+        with patch.dict(os.environ, environment, clear=True):
+            with self.assertRaises(CommandError):
+                call_command('bootstrap_superuser')
+
+        student.refresh_from_db()
+        self.assertFalse(student.is_superuser)
+        self.assertEqual(student.role, User.Role.STUDENT)
+        self.assertTrue(student.check_password('StrongStudent123!'))
+
+    def test_missing_credentials_fail_without_printing_password(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(CommandError) as context:
+                call_command('bootstrap_superuser')
+
+        self.assertIn('Bootstrap credentials are incomplete', str(context.exception))
 
 
 class CsrfAuthenticationTests(TestCase):

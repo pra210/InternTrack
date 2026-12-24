@@ -38,16 +38,28 @@ def _environment_list(name, default=''):
     ]
 
 
+DJANGO_ENV = os.environ.get('DJANGO_ENV', 'development').strip().lower()
+if DJANGO_ENV not in {'development', 'production'}:
+    raise ImproperlyConfigured(
+        'DJANGO_ENV must be either development or production.'
+    )
+IS_PRODUCTION = DJANGO_ENV == 'production'
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
 if not SECRET_KEY or SECRET_KEY == 'replace-with-a-random-secret-key':
-    raise ImproperlyConfigured('Set SECRET_KEY in your .env file.')
+    raise ImproperlyConfigured(
+        'Set SECRET_KEY in the deployment environment or local .env file.'
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = _environment_bool('DEBUG', default=False)
+if IS_PRODUCTION and DEBUG:
+    raise ImproperlyConfigured('DEBUG must be false in production.')
 
 ALLOWED_HOSTS = _environment_list(
     'ALLOWED_HOSTS',
@@ -58,6 +70,10 @@ if not DEBUG and not ALLOWED_HOSTS:
         'Set ALLOWED_HOSTS to your production domain names.'
     )
 CSRF_TRUSTED_ORIGINS = _environment_list('CSRF_TRUSTED_ORIGINS')
+if IS_PRODUCTION and not CSRF_TRUSTED_ORIGINS:
+    raise ImproperlyConfigured(
+        'Set CSRF_TRUSTED_ORIGINS to the HTTPS production origin.'
+    )
 
 SECURE_SSL_REDIRECT = _environment_bool(
     'SECURE_SSL_REDIRECT',
@@ -82,7 +98,17 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = _environment_bool(
     'SECURE_HSTS_INCLUDE_SUBDOMAINS',
 )
 SECURE_HSTS_PRELOAD = _environment_bool('SECURE_HSTS_PRELOAD')
-if _environment_bool('USE_X_FORWARDED_PROTO'):
+if IS_PRODUCTION:
+    if not (
+        SECURE_SSL_REDIRECT
+        and SESSION_COOKIE_SECURE
+        and CSRF_COOKIE_SECURE
+    ):
+        raise ImproperlyConfigured(
+            'SSL redirect and secure cookies must remain enabled in production.'
+        )
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+elif _environment_bool('USE_X_FORWARDED_PROTO'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 LOGIN_URL = 'accounts:login'
@@ -133,6 +159,8 @@ AXES_USE_ATTEMPT_EXPIRATION = True
 AXES_LOCKOUT_PARAMETERS = ['ip_address']
 AXES_RESET_ON_SUCCESS = True
 AXES_HTTP_RESPONSE_CODE = 429
+if IS_PRODUCTION:
+    AXES_IPWARE_META_PRECEDENCE_ORDER = ('REMOTE_ADDR',)
 
 ROOT_URLCONF = 'config.urls'
 
@@ -174,14 +202,29 @@ DATABASES = {
     }
 }
 db_ssl_ca = os.environ.get('DB_SSL_CA')
+if IS_PRODUCTION:
+    if not db_ssl_ca:
+        raise ImproperlyConfigured(
+            'Set DB_SSL_CA to the TiDB Cloud CA certificate file path.'
+        )
+    if not Path(db_ssl_ca).is_file():
+        raise ImproperlyConfigured(
+            'DB_SSL_CA must point to an existing CA certificate file.'
+        )
+    if not os.environ.get('DB_HOST') or not os.environ.get('DB_PORT'):
+        raise ImproperlyConfigured(
+            'Set DB_HOST and DB_PORT to the TiDB Cloud connection endpoint.'
+        )
 if db_ssl_ca:
     DATABASES['default']['OPTIONS']['ssl'] = {'ca': db_ssl_ca}
+    if IS_PRODUCTION:
+        DATABASES['default']['OPTIONS']['ssl_mode'] = 'VERIFY_IDENTITY'
 if any(
     not DATABASES['default'][setting]
     for setting in ('NAME', 'USER', 'PASSWORD')
 ):
     raise ImproperlyConfigured(
-        'Set DB_NAME, DB_USER, and DB_PASSWORD in your .env file.'
+        'Set DB_NAME, DB_USER, and DB_PASSWORD in the environment.'
     )
 
 
